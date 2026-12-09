@@ -64,6 +64,11 @@ public class CategoryServiceImpl implements ICategoryService {
     }
 
     @Override
+    public Optional<Category> findForUpdate(Long id) {
+        return categoryRepository.findForUpdate(id);
+    }
+
+    @Override
     public <S extends Category> Optional<S> findOne(Example<S> example) {
         return categoryRepository.findOne(example);
     }

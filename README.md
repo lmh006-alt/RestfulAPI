@@ -1,57 +1,41 @@
 # RestfulAPI
 
-Spring Boot 3.1.5 / Java 17 category REST API, using MySQL database `restful_api` on port `8093`.
+Bài tập Lập trình Web, mục 4. Quản lý Category và Product trên JSP bằng jQuery AJAX, Bootstrap Modal và REST API. Dự án dùng Spring Boot 3.1.5, Java 17, Maven, MySQL và giữ Swagger 3 từ mục 3.
 
-## Database
+## Chạy dự án
 
-Create the dedicated database and tables in MySQL:
-
-```sql
-CREATE DATABASE restful_api CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE restful_api;
-
-CREATE TABLE Categories (
-    category_id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    category_name VARCHAR(255),
-    icon VARCHAR(255)
-);
-
-CREATE TABLE Products (
-    product_id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    product_name VARCHAR(500) NOT NULL,
-    quantity INT NOT NULL,
-    unit_price DOUBLE NOT NULL,
-    images VARCHAR(200),
-    description VARCHAR(500) NOT NULL,
-    discount DOUBLE NOT NULL,
-    create_date TIMESTAMP NULL,
-    status SMALLINT NOT NULL,
-    category_id BIGINT,
-    CONSTRAINT fk_products_category
-        FOREIGN KEY (category_id) REFERENCES Categories(category_id)
-        ON DELETE RESTRICT ON UPDATE RESTRICT
-);
-```
-
-These are MySQL-compatible mappings for the Category and Product entities in the Spring Boot 3.1.5 section of the instructor guide. The foreign key prevents deleting a Category referenced by a Product. Hibernate schema changes are disabled.
-
-Set `DB_USERNAME` and `DB_PASSWORD` for a MySQL account with access to `restful_api`, then run:
+Dùng database MySQL `restful_api` đã có và hai bảng `Categories`, `Products` từ mục 2. Hibernate giữ `spring.jpa.hibernate.ddl-auto=none`. Mặc định ứng dụng dùng MySQL tại `localhost:3306` với tài khoản `root` và mật khẩu rỗng. Có thể đặt các biến môi trường `DB_URL`, `DB_USERNAME` và `DB_PASSWORD` nếu cần.
 
 ```powershell
 mvn clean test
 mvn spring-boot:run
 ```
 
-Uploads are stored under `uploads/` using names in the instructor format (`p` + UUID + original image extension). The upload implementation restricts file paths and accepts JPEG, PNG, GIF, and WEBP image signatures.
+| Trang | URL |
+| --- | --- |
+| Quản lý Category | [http://localhost:8093/admin/categories](http://localhost:8093/admin/categories) |
+| Quản lý Product | [http://localhost:8093/admin/products](http://localhost:8093/admin/products) |
+| Swagger UI | [http://localhost:8093/swagger-ui/index.html](http://localhost:8093/swagger-ui/index.html) |
 
-## Postman
+Có thể đóng gói bằng `mvn package` và chạy bằng `java -jar target/RestfulAPI-0.0.1-SNAPSHOT.war`. Ảnh được lưu dưới `uploads/` theo thư mục làm việc, có thể đổi bằng `STORAGE_LOCATION`. Khi sửa, bỏ trống file để giữ ảnh hiện tại. Hãy tạo Category trước khi thêm Product. Nếu Category đang được Product tham chiếu, API trả HTTP 409 khi xóa.
 
-Base URL: `http://localhost:8093`. For add/update, use **Body → form-data**.
+## REST API
 
-1. **GET** `/api/category` — get all categories.
-2. **POST** `/api/category/getCategory` — form-data `id=1`.
-3. **POST** `/api/category/addCategory` — form-data `categoryName=Đồ uống`; optionally attach image field `icon`.
-4. **PUT** `/api/category/updateCategory` — form-data `categoryId=1`, `categoryName=Đồ uống mới`; optionally attach `icon`. Omitting the new file keeps the current icon.
-5. **DELETE** `/api/category/deleteCategory?categoryId=1` — delete a category not referenced by products.
+| Thao tác | Category | Product |
+| --- | --- | --- |
+| Danh sách | `GET /api/category` | `GET /api/product` |
+| Chi tiết theo `id` | `POST /api/category/getCategory` | `POST /api/product/getProduct` |
+| Thêm | `POST /api/category/addCategory` | `POST /api/product/addProduct` |
+| Sửa | `PUT /api/category/updateCategory` | `PUT /api/product/updateProduct` |
+| Xóa | `DELETE /api/category/deleteCategory?categoryId=…` | `DELETE /api/product/deleteProduct?productId=…` |
 
-Responses use `{"status":true,"message":"Thành công","body":...}`; missing IDs and duplicate category names return failure responses with the HTTP statuses documented by the controller.
+Thêm và sửa dùng `multipart/form-data`. Category nhận `categoryName`, `icon` (tùy chọn) và `categoryId` khi sửa. Product nhận `productName`, `imageFile` (tùy chọn), `unitPrice`, `discount`, `description`, `categoryId`, `quantity`, `status` và `productId` khi sửa.
+
+Theo PDF, danh sách Category là mảng JSON, xóa Category thành công trả trực tiếp Entity và thêm trùng tên trả HTTP 400 với nội dung văn bản. Chi tiết, thêm và sửa Category thành công, cùng các API Product, dùng cấu trúc `{status, message, body}`. Product trả thêm ID và tên Category để điền form sửa và hiển thị danh sách.
+
+## Điều chỉnh so với mã mẫu
+
+- Layout JSP dùng JSP tag và `contextPath` để chia sẻ phần đầu trang, điều hướng và chân trang. Jasper chạy với Tomcat nhúng và dự án đóng gói WAR để mang theo JSP. jQuery 3.6.4 và Bootstrap 5.0.2 được tải cục bộ qua WebJars.
+- Modal dùng `bootstrap.Modal` và `data-bs-dismiss`. Sau mỗi thao tác, bảng nạp lại bằng `$.getJSON`; form thêm và sửa gửi `FormData` bằng AJAX. Dữ liệu API được đưa vào ô bảng dưới dạng văn bản.
+- Product bind đầy đủ request vào `ProductModel`, tìm Category có thật và dùng đối tượng trả về từ `save`. `createDate` được gán lúc tạo và giữ khi sửa.
+- Ảnh được phục vụ qua hai đường dẫn ảnh của trang quản lý và dùng lại Storage của mục 2. Tên ảnh lưu theo UUID. File mới được dọn nếu giao dịch rollback, còn ảnh bị thay hoặc xóa được dọn sau commit. Lỗi dọn file được ghi log.

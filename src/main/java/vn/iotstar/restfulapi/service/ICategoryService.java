@@ -20,6 +20,7 @@ public interface ICategoryService {
     <S extends Category> Optional<S> findOne(Example<S> example);
 
     Optional<Category> findById(Long id);
+    Optional<Category> findForUpdate(Long id);
 
     List<Category> findAllById(Iterable<Long> ids);
 
